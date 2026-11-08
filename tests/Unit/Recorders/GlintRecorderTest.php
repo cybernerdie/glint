@@ -65,7 +65,7 @@ it('creates a glint_generations row with status=pending on LlmCallStarted', func
 
 it('uses response provider and model and retains detailed completion metadata', function () {
     $recorder = makeRecorder();
-    $generationId = '000000000000gen-response-meta';
+    $generationId = (string) Str::ulid();
 
     $recorder->handleLlmCallStarted(new LlmCallStarted(
         generationId: $generationId,

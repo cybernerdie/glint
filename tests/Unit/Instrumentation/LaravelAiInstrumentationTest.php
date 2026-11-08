@@ -9,6 +9,7 @@ use Cybernerdie\Glint\Events\LlmCallStarted;
 use Cybernerdie\Glint\Events\LlmToolCalled;
 use Cybernerdie\Glint\Instrumentation\LaravelAi\GlintPromptMiddleware;
 use Cybernerdie\Glint\Instrumentation\LaravelAiInstrumentation;
+use Illuminate\JsonSchema\JsonSchemaTypeFactory;
 use Illuminate\Support\Facades\Event;
 use Laravel\Ai\AgentPrompt;
 use Laravel\Ai\AgentResponse;
@@ -584,7 +585,9 @@ it('captures agent settings, history, attachments, and tool definitions', functi
         && $event->messages[2]['attachments'][0]['type'] === 'array'
         && $event->metadata['laravel_ai']['request_options']['provider_options']['thinkingConfig']['thinkingLevel'] === 'low'
         && $event->metadata['laravel_ai']['tools'][0]['name'] === 'search_web'
-        && $event->metadata['laravel_ai']['schema']['answer']['type'] === 'string'
+        && (class_exists(JsonSchemaTypeFactory::class)
+            ? ($event->metadata['laravel_ai']['schema']['answer']['type'] ?? null) === 'string'
+            : ($event->metadata['laravel_ai']['schema'] ?? null) === null)
     );
 });
 
