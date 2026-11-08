@@ -88,7 +88,7 @@ it('records a generation on LlmCallStarted', function (): void {
         ->and($gen->completion)->toBeNull()
         ->and($gen->promptTokens)->toBe(0)
         ->and($gen->completionTokens)->toBe(0)
-        ->and($gen->costUsd)->toBe(0.0)
+        ->and($gen->costUsd)->toBeNull()
         ->and($gen->finishReason)->toBeNull()
         ->and($gen->errorMessage)->toBeNull();
 });

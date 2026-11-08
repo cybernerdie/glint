@@ -173,7 +173,7 @@
                                     <span class="listbar-sub">{{ $row->provider }} &middot; {{ number_format($row->request_count) }} {{ Str::plural('request', $row->request_count) }}</span>
                                 </div>
                                 <div class="listbar-track">
-                                    <div class="listbar-fill" style="width:{{ round(((float) $row->tokens_per_second / $maxTps) * 100) }}%;background:linear-gradient(90deg,#10B981,#34D399)"></div>
+                                    <div class="listbar-fill" style="width:{{ round(((float) $row->tokens_per_second / $maxTps) * 100) }}%;background:var(--success)"></div>
                                 </div>
                             </div>
                             <div class="listbar-val"><strong style="color:var(--success-text)">{{ number_format((float) $row->tokens_per_second, 1) }}</strong> tok/s</div>
@@ -209,7 +209,7 @@
                                     <span class="listbar-sub">{{ number_format($row->trace_count) }} {{ Str::plural('trace', $row->trace_count) }} &middot; avg {{ $fmtMs((int) $row->avg_duration) }}</span>
                                 </div>
                                 <div class="listbar-track">
-                                    <div class="listbar-fill" style="width:{{ round(((int) $row->max_duration / $maxUserDuration) * 100) }}%;background:linear-gradient(90deg,#D97706,#FBBF24)"></div>
+                                    <div class="listbar-fill" style="width:{{ round(((int) $row->max_duration / $maxUserDuration) * 100) }}%;background:var(--warning)"></div>
                                 </div>
                             </div>
                             <div class="listbar-val"><strong style="color:var(--warning-text)">{{ $fmtMs((int) $row->max_duration) }}</strong></div>

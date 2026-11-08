@@ -16,7 +16,7 @@ use Illuminate\Support\Collection;
 use PHPUnit\Framework\Assert;
 
 /**
- * @phpstan-type GenerationEntry array{id: string, provider: string, model: string, name: string, status: RecordStatus, completion: null|string, promptTokens: int, completionTokens: int, costUsd: float, finishReason: null|string, errorMessage: null|string, metadata: array<string, mixed>}
+ * @phpstan-type GenerationEntry array{id: string, provider: string, model: string, name: string, status: RecordStatus, completion: null|string, promptTokens: int, completionTokens: int, costUsd: null|float, finishReason: null|string, errorMessage: null|string, metadata: array<string, mixed>}
  * @phpstan-type ToolCallEntry array{spanId: string, traceId: string, toolName: string, arguments: array<string, mixed>, result: mixed, durationMs: int}
  */
 final class RecordingStore
@@ -87,7 +87,7 @@ final class RecordingStore
             'completion' => null,
             'promptTokens' => 0,
             'completionTokens' => 0,
-            'costUsd' => 0.0,
+            'costUsd' => null,
             'finishReason' => null,
             'errorMessage' => null,
             'metadata' => $event->metadata,
@@ -102,22 +102,38 @@ final class RecordingStore
 
         $generation = $this->generations[$event->generationId];
 
+        $provider = is_string($event->metadata['response_provider'] ?? null) && filled($event->metadata['response_provider'])
+            ? $event->metadata['response_provider']
+            : $generation['provider'];
+        $model = is_string($event->metadata['response_model'] ?? null) && filled($event->metadata['response_model'])
+            ? $event->metadata['response_model']
+            : $generation['model'];
+        $laravelAi = $event->metadata['laravel_ai'] ?? [];
+        $usage = is_array($laravelAi) ? ($laravelAi['usage'] ?? []) : [];
+        $cacheRead = is_array($usage) ? ($usage['cache_read_input_tokens'] ?? null) : null;
+        $cacheWrite = is_array($usage) ? ($usage['cache_write_input_tokens'] ?? null) : null;
+
         $costUsd = $this->pricing->costFor(
-            $generation['provider'],
-            $generation['model'],
+            $provider,
+            $model,
             $event->promptTokens,
             $event->completionTokens,
+            is_numeric($cacheRead) ? (int) $cacheRead : 0,
+            is_numeric($cacheWrite) ? (int) $cacheWrite : 0,
         );
 
         $this->generations[$event->generationId] = array_merge(
             $generation,
             [
                 'status' => RecordStatus::Success,
+                'provider' => $provider,
+                'model' => $model,
                 'completion' => $event->completion,
                 'promptTokens' => $event->promptTokens,
                 'completionTokens' => $event->completionTokens,
                 'costUsd' => $costUsd,
                 'finishReason' => $event->finishReason,
+                'metadata' => $this->mergeMetadata($generation['metadata'], $event->metadata),
             ]
         );
     }
@@ -288,5 +304,24 @@ final class RecordingStore
         $this->generations = [];
         $this->toolCalls = [];
         $this->spans = [];
+    }
+
+    /**
+     * @template TKey of array-key
+     *
+     * @param  array<TKey, mixed>  $existing
+     * @param  array<TKey, mixed>  $incoming
+     * @return array<TKey, mixed>
+     */
+    private function mergeMetadata(array $existing, array $incoming): array
+    {
+        foreach ($incoming as $key => $value) {
+            $previous = $existing[$key] ?? null;
+            $existing[$key] = is_array($previous) && is_array($value)
+                ? $this->mergeMetadata($previous, $value)
+                : $value;
+        }
+
+        return $existing;
     }
 }

@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Config;
 
 final class PricingRegistry
 {
-    /** @var array<string, array<string, array{input: float, output: float}>> */
+    /** @var array<string, array<string, array{input: float, output: float, cache_read?: float, cache_write?: float}>> */
     private array $prices = [];
 
     private bool $loaded = false;
@@ -17,24 +17,28 @@ final class PricingRegistry
 
     /**
      * Calculate the cost in USD for a given provider, model, and token counts.
-     * Returns 0.0 if the provider or model is not in the pricing registry.
+     * Returns null if the provider or model is not in the pricing registry.
      */
     public function costFor(
         string $provider,
         string $model,
         int $promptTokens,
         int $completionTokens,
-    ): float {
+        int $cacheReadTokens = 0,
+        int $cacheWriteTokens = 0,
+    ): ?float {
         $this->ensureLoaded();
 
         $entry = $this->prices[$provider][$model] ?? null;
 
         if ($entry === null) {
-            return 0.0;
+            return null;
         }
 
         return round(
-            ($promptTokens / 1_000_000 * $entry['input'])
+            (max(0, $promptTokens - $cacheReadTokens - $cacheWriteTokens) / 1_000_000 * $entry['input'])
+            + ($cacheReadTokens / 1_000_000 * ($entry['cache_read'] ?? $entry['input']))
+            + ($cacheWriteTokens / 1_000_000 * ($entry['cache_write'] ?? $entry['input']))
             + ($completionTokens / 1_000_000 * $entry['output']),
             8
         );
@@ -43,7 +47,7 @@ final class PricingRegistry
     /**
      * Return all pricing data keyed by provider then model.
      *
-     * @return array<string, array<string, array{input: float, output: float}>>
+     * @return array<string, array<string, array{input: float, output: float, cache_read?: float, cache_write?: float}>>
      */
     public function all(): array
     {
@@ -55,7 +59,7 @@ final class PricingRegistry
     /**
      * Return pricing data for a single provider.
      *
-     * @return array<string, array{input: float, output: float}>
+     * @return array<string, array{input: float, output: float, cache_read?: float, cache_write?: float}>
      */
     public function forProvider(string $provider): array
     {
@@ -113,7 +117,7 @@ final class PricingRegistry
 
     /**
      * @param  array<array-key, mixed>  $decoded
-     * @return array<string, array<string, array{input: float, output: float}>>
+     * @return array<string, array<string, array{input: float, output: float, cache_read?: float, cache_write?: float}>>
      */
     private function parsePrices(array $decoded): array
     {
@@ -136,10 +140,20 @@ final class PricingRegistry
                     continue;
                 }
 
-                $prices[$provider][$model] = [
+                $price = [
                     'input' => (float) $input,
                     'output' => (float) $output,
                 ];
+
+                if (is_numeric($entry['cache_read'] ?? null)) {
+                    $price['cache_read'] = (float) $entry['cache_read'];
+                }
+
+                if (is_numeric($entry['cache_write'] ?? null)) {
+                    $price['cache_write'] = (float) $entry['cache_write'];
+                }
+
+                $prices[$provider][$model] = $price;
             }
         }
 
@@ -147,8 +161,8 @@ final class PricingRegistry
     }
 
     /**
-     * @param  array<string, array<string, array{input: float, output: float}>>  $prices
-     * @return array<string, array<string, array{input: float, output: float}>>
+     * @param  array<string, array<string, array{input: float, output: float, cache_read?: float, cache_write?: float}>>  $prices
+     * @return array<string, array<string, array{input: float, output: float, cache_read?: float, cache_write?: float}>>
      */
     private function mergeOverrides(array $prices): array
     {

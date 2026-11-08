@@ -63,6 +63,46 @@ it('creates a glint_generations row with status=pending on LlmCallStarted', func
         ->and($row->is_streaming)->toBeFalse();
 });
 
+it('uses response provider and model and retains detailed completion metadata', function () {
+    $recorder = makeRecorder();
+    $generationId = '000000000000gen-response-meta';
+
+    $recorder->handleLlmCallStarted(new LlmCallStarted(
+        generationId: $generationId,
+        provider: 'openai',
+        model: 'gpt-4o',
+        messages: [['role' => 'user', 'content' => 'Hello']],
+        temperature: null,
+        maxTokens: null,
+        isStreaming: false,
+        traceId: '000000000000trace-test-001',
+        metadata: ['laravel_ai' => ['request_options' => ['max_steps' => 2]]],
+    ));
+
+    $recorder->handleLlmCallFinished(new LlmCallFinished(
+        generationId: $generationId,
+        completion: 'Done',
+        promptTokens: 100,
+        completionTokens: 20,
+        finishReason: 'length',
+        durationMs: 100,
+        metadata: [
+            'response_provider' => 'custom',
+            'response_model' => 'unpriced-model',
+            'laravel_ai' => ['usage' => ['cache_read_input_tokens' => 40, 'cache_write_input_tokens' => 10]],
+        ],
+    ));
+
+    $generation = GlintGeneration::findOrFail($generationId);
+
+    expect($generation->provider)->toBe('custom')
+        ->and($generation->model)->toBe('unpriced-model')
+        ->and($generation->cost_usd)->toBeNull()
+        ->and($generation->finish_reason)->toBe('length')
+        ->and($generation->metadata['laravel_ai']['request_options']['max_steps'])->toBe(2)
+        ->and($generation->metadata['laravel_ai']['usage']['cache_read_input_tokens'])->toBe(40);
+});
+
 it('redacts generation prompt and metadata on LlmCallStarted', function () {
     config()->set('glint.privacy.redact_patterns', ['/secret-token-\w+/']);
 

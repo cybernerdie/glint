@@ -126,11 +126,25 @@ final readonly class GlintRecorder
                 return;
             }
 
+            $provider = is_string($event->metadata['response_provider'] ?? null) && filled($event->metadata['response_provider'])
+                ? $event->metadata['response_provider']
+                : $generation->provider;
+            $model = is_string($event->metadata['response_model'] ?? null) && filled($event->metadata['response_model'])
+                ? $event->metadata['response_model']
+                : $generation->model;
+            $laravelAi = $event->metadata['laravel_ai'] ?? [];
+            $usage = is_array($laravelAi) ? ($laravelAi['usage'] ?? []) : [];
+            $cacheRead = is_array($usage) ? ($usage['cache_read_input_tokens'] ?? null) : null;
+            $cacheWrite = is_array($usage) ? ($usage['cache_write_input_tokens'] ?? null) : null;
+            $cacheReadTokens = is_numeric($cacheRead) ? (int) $cacheRead : 0;
+            $cacheWriteTokens = is_numeric($cacheWrite) ? (int) $cacheWrite : 0;
             $costUsd = $this->pricing->costFor(
-                $generation->provider,
-                $generation->model,
+                $provider,
+                $model,
                 $event->promptTokens,
                 $event->completionTokens,
+                $cacheReadTokens,
+                $cacheWriteTokens,
             );
 
             $generation->update([
@@ -138,12 +152,15 @@ final readonly class GlintRecorder
                     ? $this->truncate($this->redactor->string($event->completion))
                     : null,
                 'prompt_tokens' => $event->promptTokens,
+                'provider' => $provider,
+                'model' => $model,
                 'completion_tokens' => $event->completionTokens,
                 'total_tokens' => $event->promptTokens + $event->completionTokens,
                 'cost_usd' => $costUsd,
                 'finish_reason' => $event->finishReason,
                 'duration_ms' => $event->durationMs,
                 'status' => RecordStatus::Success,
+                'metadata' => $this->mergedMetadata($generation, $event->metadata),
                 'ended_at' => now(),
             ]);
 
@@ -169,6 +186,7 @@ final readonly class GlintRecorder
                 'status' => RecordStatus::Error,
                 'error_message' => $this->truncate($this->redactor->string($event->errorMessage)),
                 'duration_ms' => $event->durationMs,
+                'metadata' => $this->mergedMetadata($generation, ['error_class' => $event->errorClass, ...$event->metadata]),
                 'ended_at' => now(),
             ]);
 
@@ -314,8 +332,8 @@ final readonly class GlintRecorder
     }
 
     /**
-     * @param  array<string, mixed>  $metadata
-     * @return array<string, mixed>|null
+     * @param  array<array-key, mixed>  $metadata
+     * @return array<array-key, mixed>|null
      */
     private function redactedMetadata(array $metadata): ?array
     {
@@ -323,10 +341,20 @@ final readonly class GlintRecorder
             return null;
         }
 
-        /** @var array<string, mixed> $redacted */
         $redacted = $this->redactor->metadata($metadata) ?? [];
 
         return $redacted;
+    }
+
+    /**
+     * @param  array<string, mixed>  $metadata
+     * @return array<array-key, mixed>|null
+     */
+    private function mergedMetadata(GlintGeneration $generation, array $metadata): ?array
+    {
+        $stored = $generation->metadata;
+
+        return $this->redactedMetadata(array_replace_recursive(is_array($stored) ? $stored : [], $metadata));
     }
 
     private function safeWrite(string $context, callable $callback): void

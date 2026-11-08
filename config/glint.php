@@ -85,6 +85,8 @@ return [
         'mode' => env('GLINT_MODE', 'queue'),
         'store_bodies' => filter_var(env('GLINT_STORE_BODIES', true), FILTER_VALIDATE_BOOLEAN),
         'store_http_responses' => filter_var(env('GLINT_STORE_HTTP_RESPONSES', false), FILTER_VALIDATE_BOOLEAN),
+        'store_ai_raw_responses' => filter_var(env('GLINT_STORE_AI_RAW_RESPONSES', false), FILTER_VALIDATE_BOOLEAN),
+        'max_ai_raw_response_chars' => (int) env('GLINT_MAX_AI_RAW_RESPONSE_CHARS', 65535),
         'max_completion_chars' => (int) env('GLINT_MAX_COMPLETION_CHARS', 65535),
     ],
 
@@ -135,7 +137,8 @@ return [
     |--------------------------------------------------------------------------
     |
     | Override or add prices without editing the published pricing registry.
-    | Prices are USD per 1 million tokens.
+    | Prices are USD per 1 million tokens. Optional cache_read and cache_write
+    | rates override the input rate for cached input tokens.
     |
     */
     'pricing_overrides' => [

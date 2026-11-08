@@ -73,22 +73,23 @@
                         <script>
                         (function () {
                             const ctx = document.getElementById('costTrendChart');
+                            const token = window.glintChartToken;
                             const gradient = ctx.getContext('2d').createLinearGradient(0, 0, 0, 240);
-                            gradient.addColorStop(0, 'rgba(237, 94, 43, 0.28)');
-                            gradient.addColorStop(1, 'rgba(237, 94, 43, 0)');
+                            gradient.addColorStop(0, token('--chart-cost-start'));
+                            gradient.addColorStop(1, token('--chart-cost-end'));
                             new Chart(ctx, {
                                 type: 'line',
                                 data: {
                                     labels: @json($trendPoints->pluck('label'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT),
                                     datasets: [{
                                         data: @json($trendPoints->pluck('total'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT),
-                                        borderColor: '#FF6F3C',
+                                        borderColor: token('--accent-hover'),
                                         backgroundColor: gradient,
                                         borderWidth: 2,
                                         pointRadius: 0,
                                         pointHoverRadius: 4,
-                                        pointBackgroundColor: '#FF8A57',
-                                        pointBorderColor: '#0A0A0C',
+                                        pointBackgroundColor: token('--accent-bright'),
+                                        pointBorderColor: token('--bg'),
                                         fill: true,
                                         tension: 0.35,
                                     }]
@@ -111,7 +112,7 @@
                                             ticks: { maxTicksLimit: 8, maxRotation: 0 }
                                         },
                                         y: {
-                                            grid: { color: 'rgba(255,255,255,0.04)' },
+                                            grid: { color: token('--chart-grid') },
                                             border: { display: false },
                                             ticks: {
                                                 maxTicksLimit: 5,

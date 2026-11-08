@@ -22,22 +22,37 @@ it('calculates partial token costs correctly', function () {
     expect($cost)->toBe($expected);
 });
 
-it('returns 0.0 for an unknown provider', function () {
+it('uses separate cache rates when configured', function () {
+    config()->set('glint.pricing_overrides', [
+        'custom' => ['cached-model' => [
+            'input' => 2.0,
+            'output' => 8.0,
+            'cache_read' => 0.5,
+            'cache_write' => 2.5,
+        ]],
+    ]);
+
     $registry = new PricingRegistry(__DIR__.'/../../../pricing/providers.json');
 
-    expect($registry->costFor('unknown-provider', 'some-model', 1000, 500))->toBe(0.0);
+    expect($registry->costFor('custom', 'cached-model', 1_000_000, 100_000, 200_000, 100_000))->toBe(2.55);
 });
 
-it('returns 0.0 for an unknown model', function () {
+it('returns null for an unknown provider', function () {
     $registry = new PricingRegistry(__DIR__.'/../../../pricing/providers.json');
 
-    expect($registry->costFor('openai', 'gpt-99-ultra', 1000, 500))->toBe(0.0);
+    expect($registry->costFor('unknown-provider', 'some-model', 1000, 500))->toBeNull();
 });
 
-it('returns 0.0 when the pricing file does not exist', function () {
+it('returns null for an unknown model', function () {
+    $registry = new PricingRegistry(__DIR__.'/../../../pricing/providers.json');
+
+    expect($registry->costFor('openai', 'gpt-99-ultra', 1000, 500))->toBeNull();
+});
+
+it('returns null when the pricing file does not exist', function () {
     $registry = new PricingRegistry('/non/existent/path.json');
 
-    expect($registry->costFor('openai', 'gpt-4o', 1000, 500))->toBe(0.0);
+    expect($registry->costFor('openai', 'gpt-4o', 1000, 500))->toBeNull();
 });
 
 it('returns all pricing data', function () {
@@ -107,33 +122,33 @@ it('loads pricing lazily — file is not read until first use', function () {
     $registry = new PricingRegistry('/non/existent/path.json');
 
     expect($registry)->toBeInstanceOf(PricingRegistry::class)
-        ->and($registry->costFor('openai', 'gpt-4o', 100, 50))->toBe(0.0);
+        ->and($registry->costFor('openai', 'gpt-4o', 100, 50))->toBeNull();
 
 });
 
-it('returns 0.0 when pricing file contains invalid JSON', function () {
+it('returns null when pricing file contains invalid JSON', function () {
     $tmpFile = tempnam(sys_get_temp_dir(), 'glint_pricing_test_');
     file_put_contents($tmpFile, 'not valid json }{');
 
     $registry = new PricingRegistry($tmpFile);
 
-    expect($registry->costFor('openai', 'gpt-4o', 100, 50))->toBe(0.0);
+    expect($registry->costFor('openai', 'gpt-4o', 100, 50))->toBeNull();
 
     unlink($tmpFile);
 });
 
-it('returns 0.0 when pricing file contains a non-object JSON value', function () {
+it('returns null when pricing file contains a non-object JSON value', function () {
     $tmpFile = tempnam(sys_get_temp_dir(), 'glint_pricing_noobj_');
     file_put_contents($tmpFile, 'null');
 
     $registry = new PricingRegistry($tmpFile);
 
-    expect($registry->costFor('openai', 'gpt-4o', 100, 50))->toBe(0.0);
+    expect($registry->costFor('openai', 'gpt-4o', 100, 50))->toBeNull();
 
     unlink($tmpFile);
 });
 
-it('returns 0.0 when pricing file exists but cannot be read', function () {
+it('returns null when pricing file exists but cannot be read', function () {
     $tmpFile = tempnam(sys_get_temp_dir(), 'glint_pricing_noperm_');
     file_put_contents($tmpFile, '{"openai":{"gpt-4o":{"input":2.5,"output":10.0}}}');
     chmod($tmpFile, 0000);
@@ -144,7 +159,7 @@ it('returns 0.0 when pricing file exists but cannot be read', function () {
     $cost = $registry->costFor('openai', 'gpt-4o', 1000, 500);
     restore_error_handler();
 
-    expect($cost)->toBe(0.0);
+    expect($cost)->toBeNull();
 
     chmod($tmpFile, 0644);
     unlink($tmpFile);

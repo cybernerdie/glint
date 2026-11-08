@@ -128,7 +128,7 @@
 
                 <div class="llm-call-body" x-show="open" style="display:none">
                     @if($gen->error_message)
-                        <div style="padding:12px 16px;background:var(--error-bg);border-bottom:1px solid rgba(248,113,113,0.18)">
+                        <div style="padding:12px 16px;background:var(--error-bg);border-bottom:1px solid var(--error-divider)">
                             <div style="font-size:11px;font-weight:600;color:var(--error-text);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:4px">Error</div>
                             <div style="font-family:var(--font-mono);font-size:12px;color:var(--error-text);white-space:pre-wrap">{{ $gen->error_message }}</div>
                         </div>
@@ -161,7 +161,7 @@
 
                     @if($gen->completion)
                         <div class="llm-msg-section" style="border-top:1px solid var(--border)">
-                            <div class="llm-msg-label" style="background:rgba(52,211,153,0.06)">Completion</div>
+                            <div class="llm-msg-label" style="background:var(--success-bg)">Completion</div>
                             <div class="llm-completion">{{ $gen->completion }}</div>
                         </div>
                     @endif

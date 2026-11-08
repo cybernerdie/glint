@@ -15,6 +15,9 @@
         <div class="hero-title-row">
             <div class="hero-title">{{ $generation->name ?: 'Generation' }}</div>
             @include('glint::partials.status-badge', ['status' => $generation->status])
+            @if($details->operation)
+                <span class="badge badge-neutral">{{ $details->operation }}</span>
+            @endif
             @if($generation->is_streaming)
                 <span class="badge badge-running">streaming</span>
             @endif
@@ -25,7 +28,7 @@
     <div class="stat-strip">
         <div class="stat">
             <div class="stat-label">Model</div>
-            <div class="stat-value">{{ $generation->model }}</div>
+            <div class="stat-value" title="{{ $generation->model }}">{{ $generation->model }}</div>
         </div>
         <div class="stat">
             <div class="stat-label">Provider</div>
@@ -105,38 +108,160 @@
                 </svg>
                 <span class="error-card-title">Error</span>
             </div>
-            <div class="error-body">{{ $generation->error_message }}</div>
+            <div class="error-body">
+                @if($details->errorClass)
+                    <strong>{{ $details->errorClass }}</strong><br>
+                @endif
+                {{ $generation->error_message }}
+            </div>
         </div>
     @endif
 
-    @if($generation->prompt)
-        <div class="code-card">
-            <div class="code-header">
-                <span class="code-label">Prompt</span>
-                @include('glint::partials.copy-button')
+    @if($details->usage !== [])
+        <details class="detail-section">
+            <summary class="detail-section-header">
+                <span class="detail-section-title">Token detail</span>
+                <span class="detail-section-meta">{{ count($details->usage) }} metrics</span>
+            </summary>
+            <div class="detail-section-body">
+                <div class="detail-metrics">
+                    @foreach($details->usage as $metric)
+                        <div class="detail-metric">
+                            <div class="stat-label">{{ $metric['label'] }}</div>
+                            <div class="stat-value">{{ $metric['value'] }}</div>
+                        </div>
+                    @endforeach
+                </div>
             </div>
-            <div class="code-body">{{ is_array($generation->prompt) ? json_encode($generation->prompt, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : $generation->prompt }}</div>
-        </div>
+        </details>
     @endif
 
-    @if($generation->completion)
-        <div class="code-card">
-            <div class="code-header">
-                <span class="code-label">Completion</span>
-                @include('glint::partials.copy-button')
+    @if($details->request !== [] || $details->messages !== [])
+        <details class="detail-section">
+            <summary class="detail-section-header">
+                <span class="detail-section-title">Request</span>
+                <span class="detail-section-meta">{{ count($details->messages) }} {{ \Illuminate\Support\Str::plural('message', count($details->messages)) }}</span>
+            </summary>
+            <div class="detail-section-body">
+                @if($details->messages !== [])
+                    <div class="detail-messages">
+                        <div class="detail-messages-title">Input messages</div>
+                        @foreach($details->messages as $message)
+                            <div class="detail-message">
+                                <span class="detail-role">{{ $message['role'] }}</span>
+                                <div class="detail-message-content">{{ $message['content'] }}</div>
+                            </div>
+                        @endforeach
+                    </div>
+                @endif
+                @foreach($details->request as $field)
+                    @include('glint::partials.detail-field', ['field' => $field])
+                @endforeach
             </div>
-            <div class="code-body">{{ $generation->completion }}</div>
-        </div>
+        </details>
+    @endif
+
+    @if($details->steps !== [])
+        <details class="detail-section">
+            <summary class="detail-section-header">
+                <span class="detail-section-title">Model steps</span>
+                <span class="detail-section-meta">{{ count($details->steps) }} {{ \Illuminate\Support\Str::plural('step', count($details->steps)) }}</span>
+            </summary>
+            <div class="detail-section-body">
+                @foreach($details->steps as $step)
+                    <details class="detail-step">
+                        <summary class="detail-step-header">
+                            <span class="detail-step-number">{{ $step['number'] }}</span>
+                            <span class="detail-step-model" title="{{ $step['provider'] }} / {{ $step['model'] }}">{{ $step['provider'] }} / {{ $step['model'] }}</span>
+                            @if($step['promptTokens'] !== null || $step['completionTokens'] !== null)
+                                <span class="detail-step-tokens">{{ $step['promptTokens'] ?? '—' }} in · {{ $step['completionTokens'] ?? '—' }} out</span>
+                            @endif
+                            <span class="badge badge-neutral">{{ $step['finishReason'] }}</span>
+                        </summary>
+                        <div class="detail-step-body">
+                            @if($step['usage'] !== [])
+                                <div class="detail-step-usage">
+                                    @foreach($step['usage'] as $metric)
+                                        <span><strong>{{ $metric['value'] }}</strong> {{ $metric['label'] }}</span>
+                                    @endforeach
+                                </div>
+                            @endif
+                            @foreach($step['tools'] as $tool)
+                                <div class="detail-tool">
+                                    <div class="detail-tool-name">{{ $tool['name'] }}</div>
+                                    @if($tool['arguments'] !== null)
+                                        <div class="detail-tool-row"><span>Arguments</span><div>{{ $tool['arguments'] }}</div></div>
+                                    @endif
+                                    @if($tool['result'] !== null)
+                                        <div class="detail-tool-row"><span>Result</span><div>{{ $tool['result'] }}</div></div>
+                                    @endif
+                                </div>
+                            @endforeach
+                            @if($step['text'] !== null)
+                                <div class="detail-tool">
+                                    <div class="detail-tool-name">Model output</div>
+                                    <div class="detail-tool-text">{{ $step['text'] }}</div>
+                                </div>
+                            @endif
+                            @foreach($step['fields'] as $field)
+                                @include('glint::partials.detail-field', ['field' => $field])
+                            @endforeach
+                        </div>
+                    </details>
+                @endforeach
+            </div>
+        </details>
+    @endif
+
+    @if($details->output || $details->response !== [])
+        <details class="detail-section" open>
+            <summary class="detail-section-header"><span class="detail-section-title">Response</span></summary>
+            <div class="detail-section-body">
+                @if($details->output)
+                    <div class="code-card">
+                        <div class="code-header">
+                            <span class="code-label">Final output</span>
+                            @include('glint::partials.copy-button')
+                        </div>
+                        <div class="code-body">{{ $details->output }}</div>
+                    </div>
+                @endif
+                @foreach($details->response as $field)
+                    @include('glint::partials.detail-field', ['field' => $field])
+                @endforeach
+            </div>
+        </details>
+    @endif
+
+    @if($details->diagnostics !== [])
+        <details class="detail-section">
+            <summary class="detail-section-header"><span class="detail-section-title">Diagnostics</span></summary>
+            <div class="detail-section-body">
+                @foreach($details->diagnostics as $field)
+                    @include('glint::partials.detail-field', ['field' => $field])
+                @endforeach
+            </div>
+        </details>
+    @endif
+
+    @if($details->other !== [])
+        <details class="detail-section">
+            <summary class="detail-section-header"><span class="detail-section-title">Additional details</span></summary>
+            <div class="detail-section-body">
+                @foreach($details->other as $field)
+                    @include('glint::partials.detail-field', ['field' => $field])
+                @endforeach
+            </div>
+        </details>
     @endif
 
     @if(!empty($generation->metadata))
-        <div class="code-card">
-            <div class="code-header">
-                <span class="code-label">Metadata</span>
-                @include('glint::partials.copy-button')
+        <details class="detail-section detail-raw">
+            <summary class="detail-section-header"><span class="detail-section-title">Raw metadata</span></summary>
+            <div class="detail-section-body">
+                <div class="code-body">{{ json_encode($generation->metadata, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) }}</div>
             </div>
-            <div class="code-body">{{ json_encode($generation->metadata, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) }}</div>
-        </div>
+        </details>
     @endif
 
 @endsection

@@ -71,7 +71,10 @@
                                 default          => $rule->type->value,
                             };
                         @endphp
-                        <tr>
+                        <tr tabindex="0"
+                            aria-label="Edit alert rule {{ $rule->name }}"
+                            onclick="if (!event.target.closest('a, button, form, input, select, textarea')) glintVisit('{{ route('glint.alerts.edit', $rule->id) }}')"
+                            onkeydown="if (event.target === this && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); glintVisit('{{ route('glint.alerts.edit', $rule->id) }}'); }">
                             <td>
                                 <span class="row-link">{{ $rule->name }}</span>
                             </td>
@@ -93,7 +96,7 @@
                                 @if($rule->enabled)
                                     <span class="badge badge-success">enabled</span>
                                 @else
-                                    <span class="badge" style="background:rgba(255,255,255,0.04);color:var(--text-3)">disabled</span>
+                                    <span class="badge" style="background:var(--surface-tint-soft);color:var(--text-3)">disabled</span>
                                 @endif
                             </td>
                             <td class="t-dim t-mono num" style="font-size:11.5px">
@@ -218,7 +221,7 @@
                                           @mouseleave="show = false">
                                         <span class="badge badge-error">failed</span>
                                         <span x-show="show" x-cloak x-transition.opacity
-                                              :style="`position:fixed;left:${mx}px;top:${my - 44}px;transform:translateX(-50%);background:#1E1E24;border:1px solid rgba(255,255,255,0.1);border-radius:6px;padding:6px 10px;font-size:11px;color:#D4D4D8;white-space:normal;max-width:260px;line-height:1.4;z-index:9999;pointer-events:none;font-family:var(--font-mono)`">{{ $event->error }}</span>
+                                              :style="`position:fixed;left:${mx}px;top:${my - 44}px;transform:translateX(-50%);background:var(--chart-tooltip-bg);border:1px solid var(--chart-tooltip-border);border-radius:6px;padding:6px 10px;font-size:11px;color:var(--chart-tooltip-body);white-space:normal;max-width:260px;line-height:1.4;z-index:9999;pointer-events:none;font-family:var(--font-mono)`">{{ $event->error }}</span>
                                     </span>
                                 @else
                                     <span class="badge badge-error">failed</span>

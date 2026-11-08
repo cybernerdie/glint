@@ -166,7 +166,7 @@ it('onAgentPrompted fires LlmCallFinished for a tracked invocation', function ()
     Event::assertDispatched(LlmCallFinished::class, function (LlmCallFinished $e) {
         return $e->promptTokens === 12
             && $e->completionTokens === 8
-            && $e->finishReason === 'stop'
+            && $e->finishReason === 'unknown'
             && $e->completion === 'World';
     });
 });
@@ -505,4 +505,254 @@ it('uses unknown provider when provider hint is null', function () {
     Event::assertDispatched(LlmCallStarted::class, function (LlmCallStarted $e) {
         return $e->provider === 'unknown';
     });
+});
+
+it('captures agent settings, history, attachments, and tool definitions', function () {
+    Event::fake();
+
+    $agent = new class
+    {
+        public function instructions(): string
+        {
+            return 'Be concise';
+        }
+
+        public function messages(): array
+        {
+            return [['role' => 'assistant', 'content' => 'Earlier answer']];
+        }
+
+        public function temperature(): float
+        {
+            return 0.3;
+        }
+
+        public function maxTokens(): int
+        {
+            return 250;
+        }
+
+        public function topP(): float
+        {
+            return 0.8;
+        }
+
+        public function maxSteps(): int
+        {
+            return 4;
+        }
+
+        public function providerOptions(string $provider): array
+        {
+            return ['thinkingConfig' => ['thinkingLevel' => 'low']];
+        }
+
+        public function tools(): array
+        {
+            return [new class
+            {
+                public function name(): string
+                {
+                    return 'search_web';
+                }
+            }];
+        }
+
+        public function schema(object $schema): array
+        {
+            return ['answer' => $schema->string()->required()];
+        }
+    };
+
+    $prompt = new class($agent) extends AgentPrompt
+    {
+        public array $attachments = [['name' => 'photo.png']];
+
+        public function __construct(object $agent)
+        {
+            parent::__construct(prompt: 'Question', model: 'gemini-2.5-pro', agent: $agent, providerClass: 'gemini');
+        }
+    };
+
+    (new LaravelAiInstrumentation(new TraceContext))->onPrompting(new PromptingAgent('rich-request', $prompt));
+
+    Event::assertDispatched(LlmCallStarted::class, fn (LlmCallStarted $event) => $event->temperature === 0.3
+        && $event->maxTokens === 250
+        && $event->topP === 0.8
+        && $event->messages[0] === ['role' => 'system', 'content' => 'Be concise']
+        && $event->messages[1] === ['role' => 'assistant', 'content' => 'Earlier answer']
+        && $event->messages[2]['attachments'][0]['type'] === 'array'
+        && $event->metadata['laravel_ai']['request_options']['provider_options']['thinkingConfig']['thinkingLevel'] === 'low'
+        && $event->metadata['laravel_ai']['tools'][0]['name'] === 'search_web'
+        && $event->metadata['laravel_ai']['schema']['answer']['type'] === 'string'
+    );
+});
+
+it('carries provider failover attempts into the next generation', function () {
+    Event::fake();
+
+    $agent = new class {};
+    $instrumentation = new LaravelAiInstrumentation(new TraceContext);
+    $prompt = new AgentPrompt(prompt: 'Try again', model: 'second-model', agent: $agent, providerClass: 'gemini');
+
+    $instrumentation->onAgentFailedOver((object) [
+        'agent' => $agent,
+        'provider' => 'openai',
+        'model' => 'first-model',
+        'exception' => new RuntimeException('Rate limited'),
+    ]);
+    $instrumentation->onPrompting(new PromptingAgent('after-failover', $prompt));
+
+    Event::assertDispatched(LlmCallStarted::class, fn (LlmCallStarted $event) => $event->metadata['laravel_ai']['failover_attempts'][0]['provider'] === 'openai'
+        && $event->metadata['laravel_ai']['failover_attempts'][0]['error_class'] === RuntimeException::class
+    );
+});
+
+it('records approval decisions and resolved tool results on a resumed run', function () {
+    Event::fake();
+
+    $prompt = new class extends AgentPrompt
+    {
+        public object $approvalDecisions;
+
+        public function __construct()
+        {
+            parent::__construct(prompt: '', model: 'gpt-4o');
+            $this->approvalDecisions = new class
+            {
+                public function all(): array
+                {
+                    return ['tool-1' => (object) ['action' => 'approve', 'result' => null, 'arguments' => null]];
+                }
+            };
+        }
+
+        public function hasApprovalDecisions(): bool
+        {
+            return true;
+        }
+    };
+
+    $instrumentation = new LaravelAiInstrumentation(new TraceContext);
+    $instrumentation->onPrompting(new PromptingAgent('approval-run', $prompt));
+
+    Event::assertDispatched(LlmCallStarted::class, fn (LlmCallStarted $event) => $event->messages === []
+        && $event->metadata['laravel_ai']['approval_decisions']['tool-1']['action'] === 'approve');
+
+    $response = new class extends AgentResponse
+    {
+        public array $toolResults = [['name' => 'search_web', 'result' => 'Found']];
+    };
+
+    $instrumentation->onAgentPrompted(new AgentPrompted('approval-run', $prompt, $response));
+
+    Event::assertDispatched(LlmCallFinished::class, fn (LlmCallFinished $event) => $event->metadata['laravel_ai']['tool_results'][0]['result'] === 'Found'
+    );
+});
+
+it('requires a separate opt in and body storage for raw provider responses', function () {
+    Event::fake();
+    config()->set('glint.recording.store_ai_raw_responses', true);
+    config()->set('glint.recording.max_ai_raw_response_chars', 4);
+
+    $instrumentation = new LaravelAiInstrumentation(new TraceContext);
+    $prompt = new AgentPrompt(prompt: 'Hello', model: 'gpt-4o');
+    $response = new class extends AgentResponse
+    {
+        public object $raw;
+
+        public function __construct()
+        {
+            parent::__construct(text: 'Done', usage: new Usage, meta: new Meta);
+            $this->raw = new class
+            {
+                public function status(): int
+                {
+                    return 200;
+                }
+
+                public function body(): string
+                {
+                    return 'secret body';
+                }
+            };
+        }
+    };
+
+    $instrumentation->onPrompting(new PromptingAgent('raw-enabled', $prompt));
+    $instrumentation->onAgentPrompted(new AgentPrompted('raw-enabled', $prompt, $response));
+
+    Event::assertDispatched(LlmCallFinished::class, fn (LlmCallFinished $event) => $event->metadata['laravel_ai']['raw_response'] === ['status' => 200, 'body' => 'secr']
+    );
+
+    Event::fake();
+    config()->set('glint.recording.store_bodies', false);
+    $instrumentation->onPrompting(new PromptingAgent('raw-disabled', $prompt));
+    $instrumentation->onAgentPrompted(new AgentPrompted('raw-disabled', $prompt, $response));
+
+    Event::assertDispatched(LlmCallFinished::class, fn (LlmCallFinished $event) => ! isset($event->metadata['laravel_ai']['raw_response'])
+        && ! isset($event->metadata['laravel_ai']['structured'])
+    );
+});
+
+it('captures response usage, steps, finish reason, structured output, and actual provider', function () {
+    Event::fake();
+
+    $instrumentation = new LaravelAiInstrumentation(new TraceContext);
+    $prompt = new AgentPrompt(prompt: 'Question', model: 'first-model', providerClass: 'openai');
+    $instrumentation->onPrompting(new PromptingAgent('rich-response', $prompt));
+
+    $response = new class extends AgentResponse
+    {
+        public array $steps;
+
+        public array $structured = ['answer' => 42];
+
+        public function __construct()
+        {
+            parent::__construct('Done', new Usage(100, 20, 40, 10, 5), new Meta('gemini', 'final-model'));
+            $this->steps = [(object) [
+                'text' => 'Done',
+                'finishReason' => 'length',
+                'usage' => new Usage(100, 20, 40, 10, 5),
+                'meta' => new Meta('gemini', 'final-model'),
+                'toolCalls' => [],
+                'toolResults' => [],
+            ]];
+        }
+    };
+
+    $instrumentation->onAgentPrompted(new AgentPrompted('rich-response', $prompt, $response));
+
+    Event::assertDispatched(LlmCallFinished::class, fn (LlmCallFinished $event) => $event->finishReason === 'length'
+        && $event->metadata['response_provider'] === 'gemini'
+        && $event->metadata['response_model'] === 'final-model'
+        && $event->metadata['laravel_ai']['usage']['cache_read_input_tokens'] === 40
+        && $event->metadata['laravel_ai']['usage']['cache_write_input_tokens'] === 10
+        && $event->metadata['laravel_ai']['usage']['reasoning_tokens'] === 5
+        && $event->metadata['laravel_ai']['structured'] === ['answer' => 42]
+        && $event->metadata['laravel_ai']['steps'][0]['finish_reason'] === 'length'
+    );
+});
+
+it('accepts Laravel AI Tool objects in tool events', function () {
+    Event::fake();
+
+    $instrumentation = new LaravelAiInstrumentation(new TraceContext);
+    $prompt = new AgentPrompt(prompt: 'Search', model: 'gpt-4o');
+    $tool = new class
+    {
+        public function name(): string
+        {
+            return 'search_web';
+        }
+    };
+
+    $instrumentation->onPrompting(new PromptingAgent('tool-object', $prompt));
+    $instrumentation->onInvokingTool(new InvokingTool('tool-object', 'tool-call', null, $tool, ['query' => 'Laravel']));
+    $instrumentation->onToolInvoked(new ToolInvoked('tool-object', 'tool-call', null, $tool, ['query' => 'Laravel'], 'Found'));
+
+    Event::assertDispatched(LlmToolCalled::class, fn (LlmToolCalled $event) => $event->toolName === 'search_web'
+        && $event->arguments === ['query' => 'Laravel']
+        && $event->result === 'Found');
 });

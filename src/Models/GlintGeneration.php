@@ -37,6 +37,7 @@ use Illuminate\Support\Facades\Config;
  * @property bool $is_streaming
  * @property string|null $finish_reason
  * @property string|null $error_message
+ * @property array<string, mixed>|null $metadata
  * @property int|null $duration_ms
  * @property Carbon $started_at
  * @property Carbon|null $ended_at

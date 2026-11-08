@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cybernerdie\Glint\Http\Actions;
 
+use Cybernerdie\Glint\Http\ViewData\GenerationDetails;
 use Cybernerdie\Glint\Models\GlintGeneration;
 
 final class GenerationShowAction
@@ -17,6 +18,6 @@ final class GenerationShowAction
             abort(404);
         }
 
-        return compact('generation');
+        return ['generation' => $generation, 'details' => GenerationDetails::from($generation)];
     }
 }

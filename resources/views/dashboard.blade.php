@@ -66,9 +66,10 @@
                     <script>
                     (function () {
                         const ctx = document.getElementById('requestVolumeChart');
+                        const token = window.glintChartToken;
                         const gradient = ctx.getContext('2d').createLinearGradient(0, 0, 0, 240);
-                        gradient.addColorStop(0, 'rgba(237, 94, 43, 0.95)');
-                        gradient.addColorStop(1, 'rgba(237, 94, 43, 0.55)');
+                        gradient.addColorStop(0, token('--chart-volume-start'));
+                        gradient.addColorStop(1, token('--chart-volume-end'));
                         new Chart(ctx, {
                             type: 'bar',
                             data: {
@@ -76,7 +77,7 @@
                                 datasets: [{
                                     data: @json($volumeBuckets->pluck('total'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT),
                                     backgroundColor: gradient,
-                                    hoverBackgroundColor: '#FF8A57',
+                                    hoverBackgroundColor: token('--accent-bright'),
                                     borderWidth: 0,
                                     borderRadius: 3,
                                     borderSkipped: false,
@@ -101,7 +102,7 @@
                                         ticks: { maxRotation: 0 }
                                     },
                                     y: {
-                                        grid: { color: 'rgba(255,255,255,0.04)' },
+                                        grid: { color: token('--chart-grid') },
                                         border: { display: false, dash: [3, 3] },
                                         ticks: {
                                             maxTicksLimit: 5,

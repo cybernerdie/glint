@@ -76,7 +76,7 @@ GLINT_DRIVERS=http,prism
 
 ## `laravel-ai` — Laravel AI driver
 
-Listens to `laravel/ai`'s native events (`PromptingAgent`, `AgentPrompted`, `StreamingAgent`, `AgentStreamed`, `InvokingTool`, `ToolInvoked`). Captures structured token counts, tool call details, and completion text directly from the SDK — no HTTP body parsing required.
+Listens to `laravel/ai`'s agent, tool, and failover events. Captures agent settings, provider options, instructions, conversation messages, attachment descriptors, tool definitions, structured-output schema, token breakdowns, step outputs, citations, structured responses, approvals, and tool spans. It records the actual response provider and model after failover. Raw provider response bodies require `GLINT_STORE_AI_RAW_RESPONSES=true` and `GLINT_STORE_BODIES=true`.
 
 Requires `laravel/ai`.
 
@@ -84,7 +84,7 @@ Requires `laravel/ai`.
 GLINT_DRIVERS=laravel-ai
 ```
 
-Provider names are resolved automatically from the provider class name (e.g. `OpenAiProvider` → `openai`, `AnthropicProvider` → `anthropic`). Tool calls are captured as `ToolCall` spans linked to their parent generation.
+Provider names come from the provider's reported name when available. Tool calls are captured as `ToolCall` spans linked to their parent generation. Step data is stored under `metadata.laravel_ai.steps`; Laravel AI does not expose each step's input or latency through these events. Attachments are recorded as descriptors; base64 payloads are represented by a hash and size. Embedding, reranking, image, audio, and transcription operations are not yet captured by this agent driver.
 
 ---
 

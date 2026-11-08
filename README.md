@@ -10,6 +10,8 @@ Glint is an LLM observability package for Laravel applications. It records LLM c
 
 Glint is designed for teams that want Laravel-native observability without sending prompts, completions, or usage data to a third-party service.
 
+![Glint dashboard showing seven days of activity in dark and light modes](docs/images/dashboard-light-dark.png)
+
 ## Requirements
 
 - PHP 8.3+

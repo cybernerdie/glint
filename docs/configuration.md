@@ -13,6 +13,8 @@ After installation, the full configuration file is available at `config/glint.ph
 | `recording.mode` | `GLINT_MODE` | `queue` | `queue` dispatches a job; `sync` writes inline. |
 | `recording.store_bodies` | `GLINT_STORE_BODIES` | `true` | Store raw prompt and completion text. Set `false` for metadata-only recording. |
 | `recording.store_http_responses` | `GLINT_STORE_HTTP_RESPONSES` | `false` | Also store the application's HTTP response body on a request trace, up to 10,000 characters. Requires `store_bodies=true`. |
+| `recording.store_ai_raw_responses` | `GLINT_STORE_AI_RAW_RESPONSES` | `false` | Store Laravel AI provider response bodies in generation metadata. Requires `store_bodies=true`; capped by `max_ai_raw_response_chars`. |
+| `recording.max_ai_raw_response_chars` | `GLINT_MAX_AI_RAW_RESPONSE_CHARS` | `65535` | Maximum characters stored per raw AI provider response. |
 | `recording.max_completion_chars` | `GLINT_MAX_COMPLETION_CHARS` | `65535` | Truncate stored completion/error text to this many characters. `0` disables the limit. |
 | `queue.connection` | `GLINT_QUEUE_CONNECTION` | `QUEUE_CONNECTION` | Queue connection for recording jobs. |
 | `queue.queue` | `GLINT_QUEUE` | *(default queue)* | Named queue for recording jobs. Set to `glint` to isolate from application jobs. |
@@ -20,7 +22,7 @@ After installation, the full configuration file is available at `config/glint.ph
 | `retention.aggregates_days` | `GLINT_RETENTION_AGGREGATES` | `365` | Days to keep aggregate statistics. |
 | `retention.alert_days` | `GLINT_RETENTION_ALERTS` | `90` | Days to keep alert history. |
 | `pricing_path` | `GLINT_PRICING_PATH` | `config/glint_pricing.json` | Path to the token pricing JSON file. |
-| `pricing_overrides` | — | `[]` | Provider/model price overrides in USD per 1M tokens. |
+| `pricing_overrides` | — | `[]` | Provider/model price overrides in USD per 1M tokens. Optional `cache_read` and `cache_write` rates. |
 | `throw_on_exceptions` | `GLINT_THROW_ON_EXCEPTIONS` | `false` | Let internal Glint exceptions propagate. Useful for debugging. |
 | `privacy.store_ip` | `GLINT_STORE_IP` | `false` | Set `true` to store the requester's IP in trace metadata. Left off by default for GDPR compliance. |
 | `pulse.enabled` | `GLINT_PULSE_ENABLED` | `false` | Register the Glint Pulse dashboard card. |
@@ -91,7 +93,7 @@ Use `pricing_overrides` for private models, newly released models, or provider p
 // config/glint.php
 'pricing_overrides' => [
     'openai' => [
-        'gpt-4o' => ['input' => 2.50, 'output' => 10.00],
+        'gpt-4o' => ['input' => 2.50, 'output' => 10.00, 'cache_read' => 1.25],
     ],
     'custom-provider' => [
         'my-model' => ['input' => 1.00, 'output' => 3.00],
@@ -99,14 +101,14 @@ Use `pricing_overrides` for private models, newly released models, or provider p
 ],
 ```
 
-Prices are USD per 1 million tokens. The bundled registry was checked against the providers' published rates
+Prices are USD per 1 million tokens. An unlisted provider/model has an unknown per-generation cost (`null`), which the dashboard displays as `—`; aggregate cost totals sum the priced generations only.
+
+The bundled registry was checked against the providers' published rates
 on October 30, 2026: [OpenAI](https://developers.openai.com/api/docs/pricing),
 [Anthropic](https://platform.claude.com/docs/en/about-claude/pricing),
 [Gemini](https://ai.google.dev/gemini-api/docs/pricing), [Groq](https://console.groq.com/docs/models),
 and [Mistral](https://docs.mistral.ai/inference/pricing). Retired model IDs remain for historical traces.
-Entries represent standard, uncached token prices. The registry has one input and one output rate per model,
-so estimates do not account for cached tokens, long-context or modality-specific rates, batch or priority
-processing, regional surcharges, or separate tool charges. Promotional rates need review when they expire.
+Bundled entries represent standard, uncached token prices. Add `cache_read` and `cache_write` rates to an override when needed; otherwise cached input tokens use the normal input rate. Estimates do not account for long-context or modality-specific rates, batch or priority processing, regional surcharges, or separate tool charges. Promotional rates need review when they expire.
 
 Overrides win over the published JSON file. Existing installations use their published `config/glint_pricing.json`; a package update does not replace it. After reviewing any local edits, refresh that file with `php artisan glint:publish --pricing --force`.
 

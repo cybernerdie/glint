@@ -13,7 +13,7 @@ class InvokingTool
         public readonly string $invocationId,
         public readonly string $toolInvocationId,
         public readonly mixed $agent,
-        public readonly string $tool,
+        public readonly mixed $tool,
         public readonly array $arguments,
     ) {}
 }

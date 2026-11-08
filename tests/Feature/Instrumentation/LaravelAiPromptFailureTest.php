@@ -28,5 +28,6 @@ it('records the original Laravel AI exception on the matching generation', funct
 
     expect($generation->status)->toBe(RecordStatus::Error)
         ->and($generation->ended_at)->not->toBeNull()
-        ->and($generation->error_message)->toBe('Provider rejected request');
+        ->and($generation->error_message)->toBe('Provider rejected request')
+        ->and($generation->metadata['error_class'])->toBe(RuntimeException::class);
 });

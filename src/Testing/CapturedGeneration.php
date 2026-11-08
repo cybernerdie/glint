@@ -18,7 +18,7 @@ final class CapturedGeneration
         public readonly ?string $completion,
         public readonly int $promptTokens,
         public readonly int $completionTokens,
-        public readonly float $costUsd,
+        public readonly ?float $costUsd,
         public readonly ?string $finishReason,
         public readonly ?string $errorMessage,
         public readonly array $metadata,

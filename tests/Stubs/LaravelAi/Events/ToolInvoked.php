@@ -13,7 +13,7 @@ class ToolInvoked extends InvokingTool
         string $invocationId,
         string $toolInvocationId,
         mixed $agent,
-        string $tool,
+        mixed $tool,
         array $arguments,
         public readonly mixed $result,
     ) {

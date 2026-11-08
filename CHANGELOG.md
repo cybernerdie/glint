@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-11-08
+
+### Added
+
+- Light mode for the dashboard, with a theme toggle and consistent styling across dashboard, analytics, traces, and alerts.
+- Generation detail sections for request messages and settings, token breakdowns, model steps, tool activity, responses, and diagnostics. Sections are collapsible and display only data recorded for that generation.
+- Laravel AI recording for provider options, full input messages, attachment descriptors, available tools, structured-output schemas, tool approvals, per-step results, cache and reasoning tokens, citations, structured output, reasoning summaries, failover attempts, and provider error classes. Raw provider responses can be stored with an explicit opt-in setting.
+- Optional cache-read and cache-write rates in pricing overrides.
+
+### Changed
+
+- Generation provider and model reflect response metadata when Laravel AI reports a different provider or model after failover.
+- Unpriced provider/model combinations have an unknown per-generation cost instead of displaying an estimated $0.
+- Alert rows open their edit page when clicked outside the action buttons.
+
+### Fixed
+
+- Laravel AI tool events now accept tool objects and create tool spans with arguments, results, and duration.
+- Successful Laravel AI generations use the reported finish reason instead of always recording `stop`.
+- Alert channel checkboxes and labels align consistently in the rule form.
+
 ## [1.1.0] - 2026-10-30
 
 ### Added
@@ -53,7 +74,8 @@ Initial release as `cybernerdie/glint` (renamed from `cybernerdie/laravel-glint`
 - Privacy redaction for prompts, completions, and metadata before storage
 - Laravel Octane compatibility
 
-[Unreleased]: https://github.com/cybernerdie/glint/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/cybernerdie/glint/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/cybernerdie/glint/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/cybernerdie/glint/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/cybernerdie/glint/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/cybernerdie/glint/releases/tag/v1.0.0
