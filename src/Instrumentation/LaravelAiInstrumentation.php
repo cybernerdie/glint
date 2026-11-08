@@ -799,10 +799,6 @@ final class LaravelAiInstrumentation implements InstrumentationDriver
             return $this->normalize($value instanceof Arrayable ? $value->toArray() : $value->jsonSerialize());
         }
 
-        if ($value instanceof Collection) {
-            return $this->normalize($value->all());
-        }
-
         if (is_object($value) && method_exists($value, 'toArray')) {
             try {
                 return $this->normalize($value->toArray());
