@@ -164,3 +164,27 @@ it('returns null when pricing file exists but cannot be read', function () {
     chmod($tmpFile, 0644);
     unlink($tmpFile);
 })->skip(fn () => posix_getuid() === 0, 'Skipped when running as root');
+
+it('prices claude models on bedrock at the anthropic rate', function (string $bedrockModel, string $claudeModel) {
+    $registry = new PricingRegistry(__DIR__.'/../../../pricing/providers.json');
+
+    expect($registry->has('bedrock', $bedrockModel))->toBeTrue()
+        ->and($registry->costFor('bedrock', $bedrockModel, 1000, 500))
+        ->toBe($registry->costFor('anthropic', $claudeModel, 1000, 500));
+})->with([
+    ['anthropic.claude-haiku-5-5', 'claude-haiku-5-5'],
+    ['global.anthropic.claude-haiku-5-5', 'claude-haiku-5-5'],
+    ['us.anthropic.claude-haiku-4-5-20251001-v1:0', 'claude-haiku-4-5-20251001'],
+    ['arn:aws:bedrock:us-east-1:123456789012:inference-profile/eu.anthropic.claude-haiku-5-5', 'claude-haiku-5-5'],
+]);
+
+it('prefers an explicit bedrock price and leaves other bedrock models unpriced', function () {
+    config()->set('glint.pricing_overrides', [
+        'bedrock' => ['us.anthropic.claude-haiku-5-5' => ['input' => 1.0, 'output' => 2.0]],
+    ]);
+
+    $registry = new PricingRegistry(__DIR__.'/../../../pricing/providers.json');
+
+    expect($registry->costFor('bedrock', 'us.anthropic.claude-haiku-5-5', 1_000_000, 1_000_000))->toBe(3.0)
+        ->and($registry->costFor('bedrock', 'amazon.nova-2-lite-v1:0', 1000, 500))->toBeNull();
+});

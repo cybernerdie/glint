@@ -29,7 +29,7 @@ final class PricingRegistry
     ): ?float {
         $this->ensureLoaded();
 
-        $entry = $this->prices[$provider][$model] ?? null;
+        $entry = $this->entryFor($provider, $model);
 
         if ($entry === null) {
             return null;
@@ -75,7 +75,37 @@ final class PricingRegistry
     {
         $this->ensureLoaded();
 
-        return isset($this->prices[$provider][$model]);
+        return $this->entryFor($provider, $model) !== null;
+    }
+
+    /**
+     * @return array{input: float, output: float, cache_read?: float, cache_write?: float}|null
+     */
+    private function entryFor(string $provider, string $model): ?array
+    {
+        if (isset($this->prices[$provider][$model])) {
+            return $this->prices[$provider][$model];
+        }
+
+        if ($provider !== 'bedrock') {
+            return null;
+        }
+
+        $claude = $this->claudeModelFromBedrock($model);
+
+        return $claude === null ? null : ($this->prices['anthropic'][$claude] ?? null);
+    }
+
+    /**
+     * Turn a Bedrock ID such as "us.anthropic.claude-haiku-4-5-20251001-v1:0", or its ARN, into Anthropic's own model name.
+     */
+    private function claudeModelFromBedrock(string $model): ?string
+    {
+        if (preg_match('/(?:^|[.\/])anthropic\.(claude-.+?)(?:-v\d+(?::\d+)?)?$/', $model, $matches) !== 1) {
+            return null;
+        }
+
+        return $matches[1];
     }
 
     private function ensureLoaded(): void
