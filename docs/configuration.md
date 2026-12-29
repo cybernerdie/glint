@@ -110,6 +110,10 @@ on October 30, 2026: [OpenAI](https://developers.openai.com/api/docs/pricing),
 and [Mistral](https://docs.mistral.ai/inference/pricing). Retired model IDs remain for historical traces.
 Bundled entries represent standard, uncached token prices. Add `cache_read` and `cache_write` rates to an override when needed; otherwise cached input tokens use the normal input rate. Estimates do not account for long-context or modality-specific rates, batch or priority processing, regional surcharges, or separate tool charges. Promotional rates need review when they expire.
 
+Claude models on Amazon Bedrock, such as `global.anthropic.claude-haiku-5-5`, use the matching
+`anthropic` price. Add a `bedrock` entry with the full model ID when your rate differs, for example
+for a regional inference profile.
+
 Overrides win over the published JSON file. Existing installations use their published `config/glint_pricing.json`; a package update does not replace it. After reviewing any local edits, refresh that file with `php artisan glint:publish --pricing --force`.
 
 To find recorded models that are missing prices:

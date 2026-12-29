@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Costs for Claude models on Amazon Bedrock. Bedrock model IDs, inference profiles, and their ARNs use the matching Anthropic price unless a `bedrock` price is set.
+
 ## [1.2.0] - 2026-11-08
 
 ### Added
